@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Study Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; padding: 40px 20px; display: flex; justify-content: center;}
+        .container { background: white; width: 100%; max-width: 600px; padding: 30px; border-radius: 12px; box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; text-align: center; margin-top: 0; }
+        .schedule-info { text-align: center; color: #16a085; font-weight: bold; margin-bottom: 25px; padding: 10px; background: #e8f8f5; border-radius: 6px; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 25px; }
+        input[type="text"], input[type="date"] { padding: 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
+        input[type="text"] { flex: 1; }
+        button.add-btn { padding: 12px 20px; background: #2980b9; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button.add-btn:hover { background: #2471a3; }
+        ul { list-style: none; padding: 0; margin: 0; }
+        li { display: flex; align-items: center; justify-content: space-between; padding: 15px; background: #f9f9f9; margin-bottom: 10px; border-radius: 6px; border: 1px solid #eee; transition: 0.2s; }
+        li:hover { background: #f1f1f1; }
+        .task-text { flex: 1; font-size: 16px; color: #333; margin-left: 10px; cursor: pointer; }
+        .completed .task-text { text-decoration: line-through; color: #95a5a6; }
+        .delete-btn { background: #e74c3c; color: white; padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .delete-btn:hover { background: #c0392b; }
+        input[type="checkbox"] { transform: scale(1.5); cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>📚 My Daily Study Tracker</h2>
+        <div class="schedule-info">Daily Study Blocks: 4:30 PM - 8:00 PM & 9:00 PM - 11:00 PM</div>
+        
+        <div class="input-group">
+            <input type="text" id="taskInput" placeholder="Enter assignment or quiz prep...">
+            <input type="date" id="dateInput">
+            <button class="add-btn" onclick="addTask()">Add Task</button>
+        </div>
+
+        <ul id="taskList"></ul>
+    </div>
+
+    <script>
+        function loadTasks() {
+            let tasks = JSON.parse(localStorage.getItem('studyTasks')) || [];
+            let list = document.getElementById('taskList');
+            list.innerHTML = '';
+            
+            tasks.forEach((task, index) => {
+                let li = document.createElement('li');
+                if(task.completed) li.classList.add('completed');
+                
+                let checkBtn = document.createElement('input');
+                checkBtn.type = 'checkbox';
+                checkBtn.checked = task.completed;
+                checkBtn.onchange = () => toggleTask(index);
+                
+                let taskText = document.createElement('div');
+                taskText.className = 'task-text';
+                let dateDisplay = task.date ? `<br><small style="color:#7f8c8d;">Due/Date: ${task.date}</small>` : '';
+                taskText.innerHTML = `<strong>${task.text}</strong>${dateDisplay}`;
+                taskText.onclick = () => toggleTask(index);
+                
+                let delBtn = document.createElement('button');
+                delBtn.textContent = 'Delete';
+                delBtn.className = 'delete-btn';
+                delBtn.onclick = () => deleteTask(index);
+                
+                li.appendChild(checkBtn);
+                li.appendChild(taskText);
+                li.appendChild(delBtn);
+                list.appendChild(li);
+            });
+        }
+
+        function addTask() {
+            let text = document.getElementById('taskInput').value.trim();
+            let date = document.getElementById('dateInput').value;
+            if (text === '') return; 
+            
+            let tasks = JSON.parse(localStorage.getItem('studyTasks')) || [];
+            tasks.push({ text: text, date: date, completed: false });
+            localStorage.setItem('studyTasks', JSON.stringify(tasks));
+            
+            document.getElementById('taskInput').value = '';
+            document.getElementById('dateInput').value = '';
+            loadTasks();
+        }
+
+        function toggleTask(index) {
+            let tasks = JSON.parse(localStorage.getItem('studyTasks'));
+            tasks[index].completed = !tasks[index].completed;
+            localStorage.setItem('studyTasks', JSON.stringify(tasks));
+            loadTasks();
+        }
+
+        function deleteTask(index) {
+            let tasks = JSON.parse(localStorage.getItem('studyTasks'));
+            tasks.splice(index, 1);
+            localStorage.setItem('studyTasks', JSON.stringify(tasks));
+            loadTasks();
+        }
+
+        loadTasks();
+    </script>
+</body>
+</html>
