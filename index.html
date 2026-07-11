@@ -7,11 +7,12 @@
     <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f4f8; margin: 0; padding: 20px; display: flex; justify-content: center; }
         .dashboard { background: white; width: 100%; max-width: 800px; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        h2 { color: #1a365d; text-align: center; margin-top: 0; }
+        h2 { color: #1a365d; text-align: center; margin-top: 0; margin-bottom: 5px; }
+        .full-date { text-align: center; color: #718096; font-size: 16px; margin-bottom: 20px; font-weight: 500; }
         
-        /* Calendar Day Selector */
-        .calendar-week { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 25px; }
-        .day-btn { flex: 1; padding: 12px 5px; background: #edf2f7; border: 2px solid transparent; border-radius: 8px; text-align: center; cursor: pointer; font-weight: bold; color: #4a5568; transition: 0.2s; }
+        /* Calendar Week Buttons */
+        .calendar-week { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 25px; overflow-x: auto; padding-bottom: 5px; }
+        .day-btn { flex: 1; min-width: 90px; padding: 12px 5px; background: #edf2f7; border: 2px solid transparent; border-radius: 8px; text-align: center; cursor: pointer; font-weight: bold; color: #4a5568; transition: 0.2s; font-size: 14px; }
         .day-btn:hover { background: #e2e8f0; }
         .day-btn.active { background: #3182ce; color: white; border-color: #2b6cb0; }
         
@@ -44,17 +45,11 @@
 <body>
 
 <div class="dashboard">
-    <h2 id="currentDayTitle">📚 Study Dashboard</h2>
+    <h2>📚 Study Dashboard</h2>
+    <div id="fullDateDisplay" class="full-date">Loading date...</div>
     
-    <!-- Calendar Days Navigation -->
-    <div class="calendar-week">
-        <div class="day-btn" onclick="selectDay('Monday')">Mon</div>
-        <div class="day-btn" onclick="selectDay('Tuesday')">Tue</div>
-        <div class="day-btn" onclick="selectDay('Wednesday')">Wed</div>
-        <div class="day-btn" onclick="selectDay('Thursday')">Thu</div>
-        <div class="day-btn" onclick="selectDay('Friday')">Fri</div>
-        <div class="day-btn" onclick="selectDay('Saturday')">Sat</div>
-    </div>
+    <!-- Dynamic Calendar Week Navigation -->
+    <div class="calendar-week" id="weekNav"></div>
 
     <!-- Daily Fixed Schedule View -->
     <div class="timeline">
@@ -81,30 +76,73 @@
 </div>
 
 <script>
-    // Default to Monday or current day if it's Mon-Sat
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    let currentDay = days[new Date().getDay()];
-    if (currentDay === 'Sunday') currentDay = 'Monday'; 
+    let weekDays = [];
+    let activeKey = "";
 
-    function selectDay(dayName) {
-        currentDay = dayName;
+    // Calculate dates for Mon-Sat of the current week
+    function calculateCurrentWeek() {
+        let current = new Date();
+        let dayIndex = current.getDay(); 
         
-        // Update Calendar UI Highlight
-        document.querySelectorAll('.day-btn').forEach(btn => {
-            if(btn.textContent.trim() === dayName.substring(0,3)) {
-                btn.classList.add('active');
-            } else {
-                btn.classList.remove('active');
-            }
+        // Find Monday of this week
+        let distanceToMonday = 1 - dayIndex;
+        if (dayIndex === 0) distanceToMonday = -6; // If Sunday, look back to last Monday
+        
+        let monday = new Date();
+        monday.setDate(current.getDate() + distanceToMonday);
+
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        weekDays = [];
+        for (let i = 0; i < 6; i++) {
+            let nextDay = new Date(monday);
+            nextDay.setDate(monday.getDate() + i);
+
+            let yyyy = nextDay.getFullYear();
+            let mm = String(nextDay.getMonth() + 1).padStart(2, '0');
+            let dd = String(nextDay.getDate()).padStart(2, '0');
+            let dateKey = `${yyyy}-${mm}-${dd}`; // ID format: YYYY-MM-DD
+
+            weekDays.push({
+                key: dateKey,
+                label: `${dayNames[nextDay.getDay()].substring(0,3)} ${nextDay.getDate()} ${monthNames[nextDay.getMonth()]}`,
+                fullDisplay: nextDay.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+            });
+        }
+
+        // Default open view to today's date if it's Mon-Sat, otherwise default to Monday
+        let todayStr = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`;
+        let foundToday = weekDays.find(d => d.key === todayStr);
+        activeKey = foundToday ? todayStr : weekDays[0].key;
+    }
+
+    function renderTabs() {
+        let nav = document.getElementById('weekNav');
+        nav.innerHTML = '';
+
+        weekDays.forEach(day => {
+            let btn = document.createElement('div');
+            btn.className = 'day-btn';
+            if (day.key === activeKey) btn.classList.add('active');
+            btn.textContent = day.label;
+            btn.onclick = () => selectDay(day.key);
+            nav.appendChild(btn);
         });
-        
-        document.getElementById('currentDayTitle').textContent = `📚 Study Dashboard - ${currentDay}`;
+
+        let currentDayObj = weekDays.find(d => d.key === activeKey);
+        document.getElementById('fullDateDisplay').textContent = currentDayObj.fullDisplay;
+    }
+
+    function selectDay(key) {
+        activeKey = key;
+        renderTabs();
         renderTasks();
     }
 
     function renderTasks() {
         let allTasks = JSON.parse(localStorage.getItem('calendarTasks')) || {};
-        let dayTasks = allTasks[currentDay] || [];
+        let dayTasks = allTasks[activeKey] || [];
         let list = document.getElementById('taskList');
         list.innerHTML = '';
 
@@ -150,9 +188,9 @@
         if(text === '') return;
 
         let allTasks = JSON.parse(localStorage.getItem('calendarTasks')) || {};
-        if(!allTasks[currentDay]) allTasks[currentDay] = [];
+        if(!allTasks[activeKey]) allTasks[activeKey] = [];
 
-        allTasks[currentDay].push({ text: text, completed: false });
+        allTasks[activeKey].push({ text: text, completed: false });
         localStorage.setItem('calendarTasks', JSON.stringify(allTasks));
         
         input.value = '';
@@ -161,20 +199,22 @@
 
     function toggleTask(index) {
         let allTasks = JSON.parse(localStorage.getItem('calendarTasks'));
-        allTasks[currentDay][index].completed = !allTasks[currentDay][index].completed;
+        allTasks[activeKey][index].completed = !allTasks[activeKey][index].completed;
         localStorage.setItem('calendarTasks', JSON.stringify(allTasks));
         renderTasks();
     }
 
     function deleteTask(index) {
         let allTasks = JSON.parse(localStorage.getItem('calendarTasks'));
-        allTasks[currentDay].splice(index, 1);
+        allTasks[activeKey].splice(index, 1);
         localStorage.setItem('calendarTasks', JSON.stringify(allTasks));
         renderTasks();
     }
 
-    // Initialize display on load
-    selectDay(currentDay);
+    // Run app logic
+    calculateCurrentWeek();
+    renderTabs();
+    renderTasks();
 </script>
 
 </body>
